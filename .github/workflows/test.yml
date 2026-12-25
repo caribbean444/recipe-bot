@@ -1,0 +1,25 @@
+name: RecipeBot
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test_only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m ruff check app tests
+      - run: python -m alembic upgrade head && python -m alembic check
+      - run: python -m pytest -q
+      - run: python -m alembic upgrade head && python -m alembic check
+        env:
+          DATABASE_URL: postgresql+asyncpg://postgres:test_only@localhost/postgres
+      - run: node --check app/static/main.js
