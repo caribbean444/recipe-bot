@@ -253,3 +253,25 @@ def test_russianfood_without_jsonld():
         "cover": "https://www.russianfood.com/cover.jpg",
         "1": "https://www.russianfood.com/big.jpg",
     }
+
+
+@pytest.mark.parametrize("host", ["www.iamcook.ru", "m.iamcook.ru"])
+def test_iamcook_html_body(host):
+    html = """
+    <script type="application/ld+json">
+    {"@type":"Recipe","name":"Тост","recipeYield":"4","totalTime":"PT15M",
+     "image":"/cover.jpg"}
+    </script>
+    <div class="ingredients"><div class="ilist"><p><a>Сыр</a> - 10 г</p></div></div>
+    <div class="instructions"><p>Начало</p><p>Середина</p>
+    <p><div class="primg"><img src="//img.iamcook.ru/test.jpg"></div></p>
+    <p><br></p><p>Подать</p><p>Приятного вам!</p></div>
+    """
+    data, photos = importer.parse(html, f"https://{host}/showrecipe/1")
+    assert data["ingredients"] == ["Сыр - 10 г"]
+    assert data["steps"] == ["Начало", "Середина", "Подать"]
+    assert data["minutes"] == 15 and data["portions"] == 4
+    assert photos == {
+        "cover": f"https://{host}/cover.jpg",
+        "1": "https://img.iamcook.ru/test.jpg",
+    }

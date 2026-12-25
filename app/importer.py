@@ -191,6 +191,29 @@ def parse(html, url):
     return parse_jsonld(html, url)
 
 
+def iamcook_body(soup):
+    ingredients = [
+        text
+        for p in soup.select(".ingredients .ilist p")
+        if (text := " ".join(p.get_text(" ", strip=True).split()))
+    ]
+    steps = []
+    # Photos follow the corresponding paragraph, often inside a separate <p>.
+    for node in soup.select(".instructions p, .instructions .primg img"):
+        if node.name == "img":
+            if steps and not steps[-1][1]:
+                steps[-1] = (steps[-1][0], node.get("data-src") or node.get("src"))
+            continue
+        text = " ".join(node.get_text(" ", strip=True).split())
+        if text and text.casefold().rstrip("!. ") not in {
+            "приятного вам",
+            "приятного аппетита",
+            "приятного вам аппетита",
+        }:
+            steps.append((text, None))
+    return ingredients, steps
+
+
 def parse_jsonld(html, url):
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup.select('script[type="application/ld+json"]'):
@@ -210,6 +233,10 @@ def parse_jsonld(html, url):
             steps = [
                 (s, img) for s, img in instructions(n.get("recipeInstructions")) if s
             ]
+            if URL(url).host in {"iamcook.ru", "www.iamcook.ru", "m.iamcook.ru"}:
+                items, detailed = iamcook_body(soup)
+                if items and detailed:
+                    ingredients, steps = items, detailed
             if not any(ingredients) or not steps:
                 continue
             photos = {"cover": picture(n.get("image"))}
